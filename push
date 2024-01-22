@@ -1,0 +1,37 @@
+#!/bin/bash
+
+function is_timeout() {
+  client=$CLIENT_ID
+  ts=$(date +%s)
+  remote_data=`curl -s https://prd-1256913949.cos.ap-beijing.myqcloud.com/live/ts?$ts`
+  arr=(${remote_data})
+  remote_client=${arr[0]}
+  remote_ts=${arr[1]}
+  min_ts=`expr $ts - 30`
+  if [ $remote_client == $client ]; then
+    # 如果是自己的，则需要抢占直播，所以返回1
+    echo "1"
+    exit 0
+  fi
+  if [ $remote_ts -lt $min_ts ]; then
+    echo "1"
+  else
+    echo "0"
+  fi
+}
+
+while true
+do
+  sleep 1
+  echo $CLIENT_ID":"`is_timeout`
+  if [ `is_timeout` -eq 1 ]; then
+    ffmpeg -re -i $1 -c:v libx264 -c:a aac \
+        -filter_complex \
+        "[0:v]drawbox=x=(in_w-264-w):y=20:w=120:h=75:color=red@0.8:t=fill[rect],\
+        [rect]drawbox=x=(in_w-w-14):y=20:w=250:h=75:color=black@0.8:t=fill[rect],\
+        [rect]drawtext=fontfile=SourceHanSansCN-Regular.otf:textfile=msg1.txt:reload=1:x=(W-374):y=35:fontsize=48:fontcolor=white,\
+        drawtext=fontfile=SourceHanSansCN-Regular.otf:textfile=live_time:reload=1:x=(W-264+(250-tw)/2):y=35:fontsize=48:fontcolor=white,\
+	drawtext=fontfile=SourceHanSansCN-Regular.otf:textfile=checkin:reload=1:x=20:y=(H-th-20):fontsize=48:fontcolor=white"\
+	-f flv "$RTMP_URL"
+  fi
+done

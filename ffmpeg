@@ -1,0 +1,10 @@
+# 强制每1秒生成一个关键帧
+ffmpeg -i v5.mp4 -c:v libx264 -c:a aac -r 30 -force_key_frames "expr:gte(t,n_forced*10)" -strict -2 -hls_time 10 -hls_list_size 0 -f hls output.m3u8
+ffmpeg -i 600.mp4 -c:v libx264 -c:a aac -r 30 -strict -2 -hls_time 1 -hls_list_size 0 -f hls output.m3u8
+
+
+# 获取视频时长
+ffprobe -i output8.ts -show_entries format=duration -v quiet -of csv="p=0"
+
+# 拼接视频
+ffmpeg -f concat -i files.txt -c copy 600.mp4
