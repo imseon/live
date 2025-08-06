@@ -1,7 +1,9 @@
 const fs = require("fs");
 const path = require("path");
+const ts = require("typescript");
 
-const m3u8File = "./ts/output.m3u8"; // M3U8 文件路径
+const m3u8File = "./inputs/output.m3u8"; // M3U8 文件路径
+const tsDir = "inputs"; // TS 分片目录
 const updateInterval = 1000; // M3U8 文件更新间隔（毫秒）
 
 let seq = 0; // TS 分片序号
@@ -15,8 +17,10 @@ let m3u8Content = [
 ];
 
 const getTsFiles = () => {
-  const m3u8File = fs.readFileSync("./output.m3u8", "utf-8");
-  console.log(m3u8File);
+  const m3u8File = fs.readFileSync(
+    `${tsDir}/${currentLive}/output.m3u8`,
+    "utf-8"
+  );
   const lines = m3u8File.match(/^#EXTINF.+$/gm);
   return lines.map((line) => {
     return {
@@ -25,18 +29,28 @@ const getTsFiles = () => {
   });
 };
 
-const tsFiles = getTsFiles();
-console.log(tsFiles);
+const getLive = () => {
+  return fs.readFileSync("./live", "utf-8").trim();
+};
+
+let tsFiles = [];
+let currentLive;
 
 let tsList = [];
 
 const maxPerFile = 10;
-const minPerFile = 3;
-const totalFiles = tsFiles.length;
 const gap = 3; //每次生成新文件，最少保证有3段ts
 
 function generateM3U8() {
-  if (seq % 10 === 0) {
+  const live = getLive();
+  if (live !== currentLive) {
+    currentLive = live;
+    tsFiles = getTsFiles();
+    // tsList = [];
+  }
+  const totalFiles = tsFiles.length;
+  const index = seq % totalFiles;
+  if (seq % maxPerFile === 0) {
     m3u8Content = [
       "#EXTM3U",
       "#EXT-X-VERSION:3",
@@ -45,16 +59,17 @@ function generateM3U8() {
       "#EXT-X-TARGETDURATION:2",
     ];
     tsList = [];
+  }
+  if (tsList.length == 0) {
     for (let i = seq - gap; i < seq; i++) {
       if (i < 0) continue;
       tsList.push(`#EXTINF:${tsFiles[i % totalFiles].duration},`);
-      tsList.push(`output${i % totalFiles}.ts`);
+      tsList.push(`${currentLive}/output${i % totalFiles}.ts`);
     }
   }
-  const index = seq % totalFiles;
   //   const tsCount = tsList.length;
   tsList.push(`#EXTINF:${tsFiles[index].duration},`);
-  tsList.push(`output${index}.ts`);
+  tsList.push(`${currentLive}/output${index}.ts`);
 
   fs.writeFileSync(m3u8File, m3u8Content.concat(tsList).join("\n"));
   console.log("M3U8 file updated successfully");
